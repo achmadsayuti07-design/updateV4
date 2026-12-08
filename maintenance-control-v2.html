@@ -1,0 +1,2129 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#5b3df5" />
+  <title>Maintenance Control — PDM & Control Order Part</title>
+  <link rel="manifest" id="inlineManifest" href="data:application/manifest+json,%7B%22name%22%3A%22Maintenance%20Control%20%E2%80%94%20PDM%20%26%20Order%20Part%22%2C%22short_name%22%3A%22MTN%20Control%22%2C%22start_url%22%3A%22.%2F%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23f4f5fa%22%2C%22theme_color%22%3A%22%235b3df5%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fsvg%2Bxml%2C%253Csvg%2520xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%2520viewBox%3D%270%25200%2520512%2520512%27%253E%253Crect%2520width%3D%27512%27%2520height%3D%27512%27%2520rx%3D%2796%27%2520fill%3D%27%25235b3df5%27%2F%253E%253Ctext%2520x%3D%2750%2525%27%2520y%3D%2756%2525%27%2520font-family%3D%27sans-serif%27%2520font-size%3D%27220%27%2520font-weight%3D%27bold%27%2520fill%3D%27white%27%2520text-anchor%3D%27middle%27%2520dominant-baseline%3D%27middle%27%253EMC%253C%2Ftext%253E%253C%2Fsvg%253E%22%2C%22sizes%22%3A%22512x512%22%2C%22type%22%3A%22image%2Fsvg%2Bxml%22%2C%22purpose%22%3A%22any%20maskable%22%7D%5D%7D" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg-app: #f4f5fa;
+      --bg-surface: #ffffff;
+      --sidebar-bg: #5b3df5;
+      --sidebar-hover: #6c4ff8;
+      --sidebar-active: #492dd6;
+      --accent: #5b3df5;
+      --accent-soft: #ede9fe;
+      --text-main: #1e293b;
+      --text-muted: #64748b;
+      --border-soft: #e2e8f0;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg-app);
+      color: var(--text-main);
+    }
+
+    /* 3D Rotating Emblem */
+    .emblem-scene {
+      width: 42px;
+      height: 42px;
+      perspective: 240px;
+      flex-shrink: 0;
+    }
+    .emblem-cube {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      animation: spinCube3D 9s linear infinite;
+    }
+    .emblem-face {
+      position: absolute;
+      inset: 0;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 18px;
+      color: #ffffff;
+      background: linear-gradient(135deg, #6d4aff 0%, #4325c7 100%);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      box-shadow: 0 4px 12px rgba(91, 61, 245, 0.25);
+      backface-visibility: hidden;
+    }
+    .emblem-face.front  { transform: translateZ(21px); }
+    .emblem-face.back   { transform: rotateY(180deg) translateZ(21px); background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%); }
+    .emblem-face.right  { transform: rotateY(90deg) translateZ(21px); background: linear-gradient(135deg, #7c3aed 0%, #5b21b6 100%); }
+    .emblem-face.left   { transform: rotateY(-90deg) translateZ(21px); background: linear-gradient(135deg, #4f46e5 0%, #3730a3 100%); }
+    .emblem-face.top    { transform: rotateX(90deg) translateZ(21px); background: linear-gradient(135deg, #6366f1 0%, #4338ca 100%); }
+    .emblem-face.bottom { transform: rotateX(-90deg) translateZ(21px); background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); }
+
+    @keyframes spinCube3D {
+      0%   { transform: rotateX(-16deg) rotateY(0deg); }
+      50%  { transform: rotateX(16deg) rotateY(180deg); }
+      100% { transform: rotateX(-16deg) rotateY(360deg); }
+    }
+
+    .nav-item.active {
+      background-color: var(--sidebar-active);
+      color: #ffffff;
+      font-weight: 600;
+    }
+    .nav-item:hover:not(.active) {
+      background-color: var(--sidebar-hover);
+      color: #ffffff;
+    }
+
+    .card-surface {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-soft);
+      border-radius: 16px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+
+    .badge-high { background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; }
+    .badge-medium { background: #fef3c7; color: #b45309; border: 1px solid #fde68a; }
+    .badge-low { background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; }
+
+    .status-open { background: #fee2e2; color: #991b1b; }
+    .status-waiting-part { background: #ffedd5; color: #9a3412; }
+    .status-waiting-time { background: #e0f2fe; color: #075985; }
+    .status-info-atasan { background: #ede9fe; color: #5b21b6; }
+    .status-closed { background: #dcfce7; color: #166534; }
+
+    /* Order stage badges */
+    .order-new-mm { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
+    .order-pr { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+    .order-po { background: #e0e7ff; color: #3730a3; border: 1px solid #a5b4fc; }
+    .order-bp-bpe { background: #fae8ff; color: #86198f; border: 1px solid #f0abfc; }
+    .order-delivery { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  </style>
+</head>
+<body>
+  <div class="min-h-screen flex flex-col lg:flex-row">
+    <!-- Mobile Top Bar -->
+    <header class="lg:hidden bg-[#5b3df5] text-white px-4 py-3 flex items-center justify-between sticky top-0 z-30 shadow">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="emblem-scene">
+          <div class="emblem-cube">
+            <div class="emblem-face front">D</div>
+            <div class="emblem-face back">M</div>
+            <div class="emblem-face right">P</div>
+            <div class="emblem-face left">C</div>
+            <div class="emblem-face top">▲</div>
+            <div class="emblem-face bottom">■</div>
+          </div>
+        </div>
+        <div class="min-w-0">
+          <div class="font-bold text-sm leading-tight truncate">Maintenance Control</div>
+          <div class="text-[11px] text-purple-200 truncate">PDM &amp; Control Order Part</div>
+        </div>
+      </div>
+      <button onclick="toggleMobileSidebar()" class="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white" aria-label="Buka Menu">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
+      </button>
+    </header>
+
+    <!-- Sidebar Backdrop (Mobile) -->
+    <div id="sidebarBackdrop" onclick="toggleMobileSidebar()" class="fixed inset-0 bg-slate-900/40 z-30 hidden lg:hidden"></div>
+
+    <!-- Purple Sidebar -->
+    <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-64 shrink-0 bg-[#5b3df5] text-purple-100 flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+      <div>
+        <!-- Brand Header -->
+        <div class="p-5 border-b border-white/10 flex items-center gap-3">
+          <div class="emblem-scene">
+            <div class="emblem-cube">
+              <div class="emblem-face front">D</div>
+              <div class="emblem-face back">M</div>
+              <div class="emblem-face right">P</div>
+              <div class="emblem-face left">C</div>
+              <div class="emblem-face top">▲</div>
+              <div class="emblem-face bottom">■</div>
+            </div>
+          </div>
+          <div class="min-w-0">
+            <div class="font-bold text-base text-white tracking-tight truncate">Maintenance Control</div>
+            <div class="text-xs text-purple-200 truncate">PDM &amp; Control Order Part</div>
+          </div>
+        </div>
+
+        <!-- Navigation -->
+        <nav class="p-3 space-y-1 text-sm">
+          <div class="px-3 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-purple-300">Menu Utama</div>
+          <button id="navDashboard" onclick="switchModule('dashboard')" class="nav-item active w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition">
+            <span class="flex items-center gap-2.5">
+              <span>📊</span>
+              <span>Dashboard Utama</span>
+            </span>
+          </button>
+
+          <button id="navPdm" onclick="switchModule('pdm')" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition">
+            <span class="flex items-center gap-2.5">
+              <span>🛠️</span>
+              <span>Predictive Maintenance</span>
+            </span>
+            <span id="badgePdmCount" class="px-2 py-0.5 text-xs font-semibold rounded-full bg-white/15 text-white">0</span>
+          </button>
+
+          <button id="navParts" onclick="switchModule('parts')" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition">
+            <span class="flex items-center gap-2.5">
+              <span>📦</span>
+              <span>Control Ordering</span>
+            </span>
+            <span id="badgePartsCount" class="px-2 py-0.5 text-xs font-semibold rounded-full bg-white/15 text-white">0</span>
+          </button>
+
+          <div class="px-3 pt-4 pb-1 text-[11px] font-semibold uppercase tracking-wider text-purple-300">Aksi &amp; Sinkronisasi</div>
+          <button onclick="openAddFindingModal()" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left transition">
+            <span>➕</span>
+            <span>Input Temuan PDM</span>
+          </button>
+          <button onclick="openAddPartModal()" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left transition">
+            <span>🆕</span>
+            <span>Input Control Ordering</span>
+          </button>
+          <button onclick="openSyncModal()" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left transition">
+            <span>🔄</span>
+            <span>Sync Sheets (2-Arah)</span>
+          </button>
+          <button onclick="exportFindingsCsv()" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left transition">
+            <span>⬇️</span>
+            <span>Export Laporan CSV</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Footer Info -->
+      <div class="p-4 border-t border-white/10 text-xs text-purple-200 space-y-1">
+        <div class="font-medium text-white">Sheet: FINDING PROBLEM &amp; ORDER</div>
+        <div id="syncStatusIndicator" class="flex items-center gap-1.5 text-[11px]">
+          <span class="inline-block w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span>Siap Sinkronisasi</span>
+        </div>
+        <div id="lastSyncText" class="text-[11px] text-purple-200/80">Terakhir sync: Belum ada</div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="flex-1 min-w-0 flex flex-col">
+      <!-- Top Action Header -->
+      <header class="bg-white border-b border-slate-200 px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="min-w-0">
+          <h1 id="pageTitle" class="text-xl sm:text-2xl font-bold text-slate-900 truncate">Dashboard Utama</h1>
+          <p id="pageSubtitle" class="text-xs sm:text-sm text-slate-500 truncate">Monitoring Temuan Predictive Maintenance &amp; Control Ordering Part (12 Jalur)</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btnInstallPwa" onclick="triggerPwaInstall()" class="hidden px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition items-center gap-1.5 shadow-sm">
+            <span>📲</span>
+            <span>Install Aplikasi</span>
+          </button>
+          <button onclick="syncFromGoogleSheet(false)" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-purple-50 text-[#5b3df5] hover:bg-purple-100 border border-purple-200 transition flex items-center gap-1.5">
+            <span>🔄</span>
+            <span>Tarik Data Sheet</span>
+          </button>
+          <button onclick="openSyncModal()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white text-slate-700 hover:bg-slate-50 border border-slate-300 transition flex items-center gap-1.5">
+            <span>⚙️</span>
+            <span>Pengaturan Sync</span>
+          </button>
+          <button onclick="openAddFindingModal()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-[#5b3df5] text-white hover:bg-[#492dd6] transition flex items-center gap-1.5 shadow-sm">
+            <span>+</span>
+            <span>Tambah Temuan</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Toast Banner -->
+      <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-md pointer-events-none"></div>
+
+      <!-- SECTION 1: DASHBOARD -->
+      <main id="sectionDashboard" class="p-4 sm:p-6 space-y-6">
+        <!-- KPI Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <div class="card-surface p-4 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-xs font-medium text-slate-500 uppercase tracking-wide">Total Temuan PDM</div>
+              <div id="kpiTotalFindings" class="text-2xl font-bold text-slate-900 mt-1">0</div>
+              <div class="text-xs text-slate-400 mt-0.5">Seluruh 12 jalur mesin</div>
+            </div>
+            <div class="w-11 h-11 rounded-xl bg-purple-100 text-[#5b3df5] flex items-center justify-center text-lg shrink-0">🛠️</div>
+          </div>
+
+          <div class="card-surface p-4 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-xs font-medium text-slate-500 uppercase tracking-wide">Belum Closed</div>
+              <div id="kpiOpenFindings" class="text-2xl font-bold text-rose-600 mt-1">0</div>
+              <div class="text-xs text-slate-400 mt-0.5">Open / Waiting Part / Time</div>
+            </div>
+            <div class="w-11 h-11 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center text-lg shrink-0">⚠️</div>
+          </div>
+
+          <div class="card-surface p-4 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-xs font-medium text-slate-500 uppercase tracking-wide">Urgency High</div>
+              <div id="kpiHighUrgency" class="text-2xl font-bold text-amber-600 mt-1">0</div>
+              <div class="text-xs text-slate-400 mt-0.5">Prioritas tindakan cepat</div>
+            </div>
+            <div class="w-11 h-11 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center text-lg shrink-0">🔥</div>
+          </div>
+
+          <div class="card-surface p-4 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-xs font-medium text-slate-500 uppercase tracking-wide">Order Part Proses</div>
+              <div id="kpiActiveParts" class="text-2xl font-bold text-indigo-600 mt-1">0</div>
+              <div class="text-xs text-slate-400 mt-0.5">New MM / PR / PO / BP-BPE</div>
+            </div>
+            <div class="w-11 h-11 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center text-lg shrink-0">📦</div>
+          </div>
+        </div>
+
+        <!-- Charts Grid -->
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+          <div class="card-surface p-5 xl:col-span-2">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div>
+                <h2 class="text-base font-bold text-slate-900">Temuan per Jalur Operasional</h2>
+                <p class="text-xs text-slate-500">Distribusi temuan pada 12 jalur produksi</p>
+              </div>
+            </div>
+            <div class="h-72">
+              <canvas id="chartJalur"></canvas>
+            </div>
+          </div>
+
+          <div class="card-surface p-5">
+            <div class="mb-4">
+              <h2 class="text-base font-bold text-slate-900">Status &amp; Kategori Temuan</h2>
+              <p class="text-xs text-slate-500">Ringkasan status penanganan saat ini</p>
+            </div>
+            <div class="h-72">
+              <canvas id="chartStatus"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Order Part Stage Chart -->
+        <div class="card-surface p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Grafik Status Order Part</h2>
+              <p class="text-xs text-slate-500">Distribusi order berdasarkan tahap New MM, PR, PO, BP/BPE, dan Delivery</p>
+            </div>
+          </div>
+          <div class="h-64">
+            <canvas id="chartOrderStage"></canvas>
+          </div>
+        </div>
+
+        <!-- Jalur Summary Cards -->
+        <div class="card-surface p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Ringkasan 12 Jalur Mesin</h2>
+              <p class="text-xs text-slate-500">Klik salah satu jalur untuk melihat temuan pada jalur tersebut</p>
+            </div>
+          </div>
+          <div id="jalurSummaryGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-3"></div>
+        </div>
+      </main>
+
+      <!-- SECTION 2: PREDICTIVE MAINTENANCE -->
+      <main id="sectionPdm" class="p-4 sm:p-6 space-y-5 hidden">
+        <!-- Filter Bar -->
+        <div class="card-surface p-4 flex flex-wrap items-center gap-3">
+          <div class="flex-1 min-w-[200px]">
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Cari Temuan / Mesin / PIC / Countermeasure</label>
+            <input id="filterSearch" type="text" oninput="renderPdmSection()" placeholder="Ketik kata kunci..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#5b3df5]" />
+          </div>
+
+          <div class="w-full sm:w-44">
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Jalur</label>
+            <select id="filterJalur" onchange="renderPdmSection()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#5b3df5]">
+              <option value="">Semua Jalur</option>
+            </select>
+          </div>
+
+          <div class="w-full sm:w-40">
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Status</label>
+            <select id="filterStatus" onchange="renderPdmSection()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#5b3df5]">
+              <option value="">Semua Status</option>
+              <option value="Open">Open</option>
+              <option value="Waiting Part">Waiting Part</option>
+              <option value="Waiting time">Waiting time</option>
+              <option value="Info atasan">Info atasan</option>
+              <option value="Closed">Closed</option>
+            </select>
+          </div>
+
+          <div class="w-full sm:w-40">
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Urgency</label>
+            <select id="filterUrgency" onchange="renderPdmSection()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#5b3df5]">
+              <option value="">Semua Urgency</option>
+              <option value="High">High</option>
+              <option value="Medium">Medium</option>
+              <option value="Low">Low</option>
+            </select>
+          </div>
+
+          <div class="pt-5">
+            <button onclick="resetPdmFilters()" class="px-3 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition">Reset</button>
+          </div>
+        </div>
+
+        <!-- PDM Table -->
+        <div class="card-surface overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div class="text-sm font-bold text-slate-800">Daftar Temuan Predictive Maintenance (<span id="pdmFilteredCount">0</span> data)</div>
+            <div class="text-xs text-slate-500">Jalur = Kolom D &bull; Problem = Kolom F &bull; Mesin/OP = Kolom H &bull; Countermeasure = Kolom L</div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 text-xs uppercase tracking-wider">
+                  <th class="py-3 px-3.5 font-semibold">Jalur (D)</th>
+                  <th class="py-3 px-3.5 font-semibold">Mesin / OP (H)</th>
+                  <th class="py-3 px-3.5 font-semibold">Kategori (E)</th>
+                  <th class="py-3 px-3.5 font-semibold min-w-[220px]">Problem / Temuan (F)</th>
+                  <th class="py-3 px-3.5 font-semibold">Urgency</th>
+                  <th class="py-3 px-3.5 font-semibold">Status</th>
+                  <th class="py-3 px-3.5 font-semibold min-w-[200px]">Countermeasure Permanen (L)</th>
+                  <th class="py-3 px-3.5 font-semibold">PIC / Tanggal</th>
+                  <th class="py-3 px-3.5 font-semibold text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="pdmTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+
+      <!-- SECTION 3: CONTROL ORDERING PART -->
+      <main id="sectionParts" class="p-4 sm:p-6 space-y-5 hidden">
+        <!-- Order Stage Summary Strip -->
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+          <button onclick="filterOrderStage('New MM')" class="card-surface p-3 text-left hover:border-[#5b3df5] transition">
+            <div class="text-[11px] font-semibold text-slate-500 uppercase">New MM</div>
+            <div id="stageCountNewMm" class="text-xl font-bold text-slate-800 mt-0.5">0</div>
+          </button>
+          <button onclick="filterOrderStage('PR')" class="card-surface p-3 text-left hover:border-[#5b3df5] transition">
+            <div class="text-[11px] font-semibold text-amber-700 uppercase">PR</div>
+            <div id="stageCountPr" class="text-xl font-bold text-amber-700 mt-0.5">0</div>
+          </button>
+          <button onclick="filterOrderStage('PO')" class="card-surface p-3 text-left hover:border-[#5b3df5] transition">
+            <div class="text-[11px] font-semibold text-indigo-700 uppercase">PO</div>
+            <div id="stageCountPo" class="text-xl font-bold text-indigo-700 mt-0.5">0</div>
+          </button>
+          <button onclick="filterOrderStage('BP/BPE')" class="card-surface p-3 text-left hover:border-[#5b3df5] transition">
+            <div class="text-[11px] font-semibold text-fuchsia-700 uppercase">BP/BPE</div>
+            <div id="stageCountBpBpe" class="text-xl font-bold text-fuchsia-700 mt-0.5">0</div>
+          </button>
+          <button onclick="filterOrderStage('Delivery')" class="card-surface p-3 text-left hover:border-[#5b3df5] transition col-span-2 sm:col-span-1">
+            <div class="text-[11px] font-semibold text-emerald-700 uppercase">Delivery</div>
+            <div id="stageCountDelivery" class="text-xl font-bold text-emerald-700 mt-0.5">0</div>
+          </button>
+        </div>
+
+        <!-- Action & Filter Bar -->
+        <div class="card-surface p-4 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2.5 flex-1 min-w-[240px]">
+            <input id="orderSearchInput" type="text" oninput="renderPartsSection()" placeholder="Cari part, spek, vendor, jalur, mesin..." class="px-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-xl flex-1 min-w-[180px]" />
+            <select id="orderStageFilter" onchange="renderPartsSection()" class="px-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-xl bg-white">
+              <option value="">Semua Status Order</option>
+              <option value="New MM">New MM</option>
+              <option value="PR">PR</option>
+              <option value="PO">PO</option>
+              <option value="BP/BPE">BP/BPE</option>
+              <option value="Delivery">Delivery</option>
+            </select>
+            <button onclick="resetOrderFilter()" class="px-3 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl">Reset</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="sendAllOrdersToSheet()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition flex items-center gap-1.5 shadow-sm">
+              <span>📤</span>
+              <span>Kirim Semua ke Sheet</span>
+            </button>
+            <button onclick="openAddPartModal()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-[#5b3df5] text-white hover:bg-[#492dd6] transition shadow-sm">
+              + Tambah Order Part
+            </button>
+          </div>
+        </div>
+
+        <!-- Control Ordering Table -->
+        <div class="card-surface overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 text-xs uppercase tracking-wider">
+                  <th class="py-3 px-3.5 font-semibold">Jalur / Mesin</th>
+                  <th class="py-3 px-3.5 font-semibold min-w-[190px]">Part / Problem</th>
+                  <th class="py-3 px-3.5 font-semibold">Spek Part</th>
+                  <th class="py-3 px-3.5 font-semibold">Status Order</th>
+                  <th class="py-3 px-3.5 font-semibold">No. PR</th>
+                  <th class="py-3 px-3.5 font-semibold">No. PO</th>
+                  <th class="py-3 px-3.5 font-semibold">Status Approval</th>
+                  <th class="py-3 px-3.5 font-semibold">Vendor</th>
+                  <th class="py-3 px-3.5 font-semibold">Waktu Order</th>
+                  <th class="py-3 px-3.5 font-semibold">Estimasi Kedatangan</th>
+                  <th class="py-3 px-3.5 font-semibold text-right">Aksi &amp; Kirim Sheet</th>
+                </tr>
+              </thead>
+              <tbody id="partsTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD / EDIT FINDING -->
+  <div id="findingModal" class="fixed inset-0 z-50 bg-slate-900/50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-xl border border-slate-200">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 id="findingModalTitle" class="text-lg font-bold text-slate-900">Tambah Temuan PDM</h3>
+        <button onclick="closeFindingModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+      </div>
+      <form id="findingForm" onsubmit="submitFindingForm(event)" class="p-6 space-y-4 text-sm">
+        <input type="hidden" id="findingEditId" />
+        <input type="hidden" id="findingSheetRow" />
+        <input type="hidden" id="findingOriginalProblem" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Jalur Operasional (D)</label>
+            <select id="fJalur" required class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Mesin / OP (H)</label>
+            <input id="fMesin" type="text" required placeholder="Contoh: Op 50A" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Kategori Problem (E)</label>
+            <input id="fKategori" type="text" required placeholder="Hydraulik / Mechanical / Electrical" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Temuan Problem (F)</label>
+          <input id="fProblem" type="text" required placeholder="Uraian detail temuan masalah..." class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Urgency (G)</label>
+            <select id="fUrgency" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white">
+              <option value="High">High</option>
+              <option value="Medium">Medium</option>
+              <option value="Low">Low</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Status (J)</label>
+            <select id="fStatus" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white">
+              <option value="Open">Open</option>
+              <option value="Waiting Part">Waiting Part</option>
+              <option value="Waiting time">Waiting time</option>
+              <option value="Info atasan">Info atasan</option>
+              <option value="Closed">Closed</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Ketersediaan Part (I)</label>
+            <select id="fPartStatus" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white">
+              <option value="-">-</option>
+              <option value="Ready">Ready</option>
+              <option value="Not Ready">Not Ready</option>
+              <option value="Tidak tau">Tidak tau</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">PIC / Man Power (B)</label>
+            <input id="fPic" type="text" placeholder="Nama PIC" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Tanggal Daily Check (C)</label>
+            <input id="fTanggal" type="text" placeholder="DD/MM/YYYY atau YYYY-MM-DD" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Countermeasure Permanen (L)</label>
+          <textarea id="fCountermeasure" rows="2" placeholder="Tindakan perbaikan permanen / status PR-PO..." class="w-full px-3 py-2 border border-slate-300 rounded-xl"></textarea>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Countermeasure Temporary (K)</label>
+            <input id="fCmTemp" type="text" placeholder="Tindakan sementara (opsional)" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Spek Part (M)</label>
+            <input id="fSpekPart" type="text" placeholder="Spesifikasi sparepart (opsional)" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-200 flex items-center justify-end gap-2">
+          <button type="button" onclick="closeFindingModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 font-semibold">Batal</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-[#5b3df5] text-white hover:bg-[#492dd6] font-semibold">Simpan &amp; Sync Sheet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD / EDIT CONTROL ORDERING -->
+  <div id="partModal" class="fixed inset-0 z-50 bg-slate-900/50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto shadow-xl border border-slate-200">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 id="partModalTitle" class="text-lg font-bold text-slate-900">Input / Edit Control Ordering</h3>
+        <button onclick="closePartModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+      </div>
+      <form id="partForm" onsubmit="submitPartForm(event)" class="p-6 space-y-4 text-sm">
+        <input type="hidden" id="partEditId" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Jalur</label>
+            <select id="pJalur" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Mesin / OP</label>
+            <input id="pMesin" type="text" required placeholder="Contoh: Op 10 / Op 20" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Part / Problem Terkait</label>
+          <input id="pProblem" type="text" required placeholder="Contoh: LM guide z axis / Seal kit chuck" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Spek Part</label>
+            <input id="pSpek" type="text" placeholder="Kode / spesifikasi part" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Status Order</label>
+            <select id="pStatusOrder" required class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-semibold">
+              <option value="New MM">New MM</option>
+              <option value="PR">PR</option>
+              <option value="PO">PO</option>
+              <option value="BP/BPE">BP/BPE</option>
+              <option value="Delivery">Delivery</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Nomor PR</label>
+            <input id="pNoPr" type="text" placeholder="Contoh: PR-2026-001" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Nomor PO</label>
+            <input id="pNoPo" type="text" placeholder="Contoh: PO-2026-001" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Status Approval</label>
+            <select id="pApprovalStatus" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-semibold">
+              <option value="Pending">Pending</option>
+              <option value="In Review">In Review</option>
+              <option value="Approved">Approved</option>
+              <option value="Rejected">Rejected</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Vendor</label>
+          <input id="pVendor" type="text" placeholder="Nama vendor / supplier part" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Waktu Order (Tanggal Order)</label>
+            <input id="pOrderDate" type="date" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Estimasi Kedatangan (ETA)</label>
+            <input id="pEtaDate" type="date" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Catatan / No. MM-PR-PO</label>
+          <input id="pNotes" type="text" placeholder="Contoh: PR #12345 / Menunggu approval PO" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+        </div>
+
+        <div class="pt-3 border-t border-slate-200 flex items-center justify-end gap-2">
+          <button type="button" onclick="closePartModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 font-semibold">Batal</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 font-semibold">Simpan &amp; Kirim ke Sheet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: SYNC SETTINGS & APPS SCRIPT -->
+  <div id="syncModal" class="fixed inset-0 z-50 bg-slate-900/50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-xl border border-slate-200">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="text-lg font-bold text-slate-900">Pengaturan Sync Google Sheets (2-Arah)</h3>
+        <button onclick="closeSyncModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+      </div>
+      <div class="p-6 space-y-5 text-sm">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">1. URL Google Sheets (Link Spreadsheet / Publish CSV)</label>
+          <div class="flex gap-2">
+            <input id="sheetUrlInput" type="url" placeholder="https://docs.google.com/spreadsheets/d/.../edit atau .../pub?output=csv" class="flex-1 px-3 py-2 border border-slate-300 rounded-xl text-xs" />
+            <button onclick="saveAndPullSheet()" class="px-4 py-2 rounded-xl bg-[#5b3df5] text-white hover:bg-[#492dd6] font-semibold text-xs shrink-0">Tarik Data</button>
+          </div>
+          <p class="text-[11px] text-slate-500 mt-1">Mendukung link spreadsheet biasa, link Publish to web CSV, atau fallback JSON Apps Script.</p>
+        </div>
+
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Upload File CSV Lokal (Alternatif Tanpa Link)</label>
+          <input id="localCsvFileInput" type="file" accept=".csv,text/csv" onchange="handleLocalCsvFile(event)" class="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-purple-100 file:text-[#5b3df5] hover:file:bg-purple-200" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">2. URL Google Apps Script Web App (<code class="text-purple-700">.../exec</code>) untuk Tarik &amp; Kirim Data</label>
+          <input id="appsScriptUrlInput" type="url" placeholder="https://script.google.com/macros/s/AKfycb.../exec" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
+          <p class="text-[11px] text-slate-500 mt-1">Mengirim data Control Ordering ke sheet <code class="text-slate-700">CONTROL ORDER PART</code> dan data PDM ke <code class="text-slate-700">FINDING PROBLEM</code>.</p>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="text-xs font-semibold text-slate-700">3. Kode Google Apps Script (Tempel di Extensions &rarr; Apps Script)</label>
+            <button onclick="copyAppsScriptCode()" class="px-2.5 py-1 rounded-lg bg-slate-800 text-white hover:bg-slate-700 text-xs font-medium">Salin Kode</button>
+          </div>
+          <pre id="appsScriptCodeBlock" class="p-3 rounded-xl bg-slate-900 text-emerald-300 text-[11px] overflow-x-auto leading-relaxed"></pre>
+        </div>
+
+        <div class="pt-2 border-t border-slate-200 flex items-center justify-between">
+          <button onclick="resetToSampleData()" class="px-3.5 py-2 rounded-xl border border-slate-300 text-slate-600 hover:bg-slate-50 text-xs font-semibold">Muat Data Contoh</button>
+          <div class="flex gap-2">
+            <button onclick="closeSyncModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-semibold">Tutup</button>
+            <button onclick="saveSyncSettings()" class="px-4 py-2 rounded-xl bg-[#5b3df5] text-white hover:bg-[#492dd6] text-xs font-semibold">Simpan Pengaturan</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const JALUR_LIST = [
+      'CYB KR', 'CYH KR', 'CRSH KR', 'TCC KR',
+      'CYB WA', 'CYH WA', 'CRSH WA',
+      'CCH D05E', 'BPL D05E', 'CCH D40',
+      'CYH 3SZ', 'OILPAN D40'
+    ];
+
+    const ORDER_STAGES = ['New MM', 'PR', 'PO', 'BP/BPE', 'Delivery'];
+
+    const STORAGE_KEYS = {
+      findings: 'pdm_control_findings_v5',
+      orders: 'pdm_control_orders_v5',
+      sheetUrl: 'pdm_control_sheet_url_v5',
+      appsScriptUrl: 'pdm_control_apps_script_url_v5',
+      lastSync: 'pdm_control_last_sync_v5'
+    };
+
+    const APPS_SCRIPT_CODE = `const SHEET_FINDING = 'FINDING PROBLEM';
+const SHEET_ORDER = 'CONTROL ORDER PART';
+
+function getOrCreateOrderSheet(ss) {
+  let sh = ss.getSheetByName(SHEET_ORDER);
+  if (!sh) {
+    sh = ss.insertSheet(SHEET_ORDER);
+    sh.appendRow([
+      'Timestamp', 'ID Order', 'Jalur', 'Mesin / OP', 'Part / Problem',
+      'Spek Part', 'Status Order', 'No. PR', 'No. PO', 'Status Approval',
+      'Vendor', 'Waktu Order', 'Estimasi Kedatangan', 'Catatan / No Dokumen'
+    ]);
+  }
+  return sh;
+}
+
+function doGet(e) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const findingSheet = ss.getSheetByName(SHEET_FINDING);
+  const orderSheet = ss.getSheetByName(SHEET_ORDER);
+  return ContentService
+    .createTextOutput(JSON.stringify({
+      status: 'ok',
+      rows: findingSheet ? findingSheet.getDataRange().getValues() : [],
+      orders: orderSheet ? orderSheet.getDataRange().getValues() : []
+    }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const payload = JSON.parse(e.postData.contents || '{}');
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const action = payload.action || 'update';
+
+    // Handle Control Ordering payload
+    if (action === 'order_upsert' || action === 'order_delete') {
+      const oSheet = getOrCreateOrderSheet(ss);
+      const data = oSheet.getDataRange().getValues();
+      const ord = payload.order || payload.data || {};
+      const orderId = String(ord.id || '').trim();
+
+      let foundRow = -1;
+      for (let r = 1; r < data.length; r++) {
+        if (orderId && String(data[r][1] || '').trim() === orderId) {
+          foundRow = r + 1;
+          break;
+        }
+      }
+
+      if (action === 'order_delete') {
+        if (foundRow !== -1) oSheet.deleteRow(foundRow);
+        return jsonRes({ status: 'order_deleted', row: foundRow });
+      }
+
+      const rowValues = [
+        new Date(),
+        orderId || ('ORD_' + new Date().getTime()),
+        ord.jalur || '',
+        ord.mesin || '',
+        ord.problem || '',
+        ord.spekPart || '',
+        ord.statusOrder || 'New MM',
+        ord.noPr || '',
+        ord.noPo || '',
+        ord.approvalStatus || 'Pending',
+        ord.vendor || '',
+        ord.orderDate || '',
+        ord.etaDate || '',
+        ord.notes || ''
+      ];
+
+      if (foundRow !== -1) {
+        oSheet.getRange(foundRow, 1, 1, rowValues.length).setValues([rowValues]);
+        return jsonRes({ status: 'order_updated', row: foundRow });
+      } else {
+        oSheet.appendRow(rowValues);
+        return jsonRes({ status: 'order_created' });
+      }
+    }
+
+    // Handle FINDING PROBLEM payload
+    const sheet = ss.getSheetByName(SHEET_FINDING);
+    if (!sheet) return jsonRes({ status: 'error', message: 'Sheet FINDING PROBLEM not found' });
+
+    const data = sheet.getDataRange().getValues();
+    const item = payload.data || payload;
+
+    let targetRow = -1;
+    const searchProb = String(item.originalProblem || item.problem || '').trim().toLowerCase();
+    const searchMesin = String(item.mesin || '').trim().toLowerCase();
+
+    for (let r = 1; r < data.length; r++) {
+      const p = String(data[r][5] || '').trim().toLowerCase();
+      const m = String(data[r][7] || '').trim().toLowerCase();
+      if (p && p === searchProb && (!searchMesin || m === searchMesin)) {
+        targetRow = r + 1;
+        break;
+      }
+    }
+
+    if (targetRow === -1 && item.sheetRow && Number(item.sheetRow) >= 2 && Number(item.sheetRow) <= data.length) {
+      targetRow = Number(item.sheetRow);
+    }
+
+    if (action === 'delete' && targetRow !== -1) {
+      sheet.deleteRow(targetRow);
+      return jsonRes({ status: 'deleted', row: targetRow });
+    }
+
+    if (action === 'create' || targetRow === -1) {
+      sheet.appendRow([
+        new Date(),
+        item.pic || '',
+        item.tanggal || new Date(),
+        item.jalur || '',
+        item.kategori || '',
+        item.problem || '',
+        item.urgency || 'Medium',
+        item.mesin || '',
+        item.ketersediaanPart || '-',
+        item.status || 'Open',
+        item.cmTemporary || '',
+        item.countermeasure || '',
+        item.spekPart || ''
+      ]);
+      return jsonRes({ status: 'created' });
+    }
+
+    if (item.jalur !== undefined)            sheet.getRange(targetRow, 4).setValue(item.jalur);
+    if (item.kategori !== undefined)         sheet.getRange(targetRow, 5).setValue(item.kategori);
+    if (item.problem !== undefined)          sheet.getRange(targetRow, 6).setValue(item.problem);
+    if (item.urgency !== undefined)          sheet.getRange(targetRow, 7).setValue(item.urgency);
+    if (item.mesin !== undefined)            sheet.getRange(targetRow, 8).setValue(item.mesin);
+    if (item.ketersediaanPart !== undefined) sheet.getRange(targetRow, 9).setValue(item.ketersediaanPart);
+    if (item.status !== undefined)           sheet.getRange(targetRow, 10).setValue(item.status);
+    if (item.cmTemporary !== undefined)      sheet.getRange(targetRow, 11).setValue(item.cmTemporary);
+    if (item.countermeasure !== undefined)   sheet.getRange(targetRow, 12).setValue(item.countermeasure);
+    if (item.spekPart !== undefined)         sheet.getRange(targetRow, 13).setValue(item.spekPart);
+
+    return jsonRes({ status: 'updated', row: targetRow });
+  } catch (err) {
+    return jsonRes({ status: 'error', message: String(err) });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function jsonRes(obj) {
+  return ContentService
+    .createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}`;
+
+    const SAMPLE_FINDINGS = [
+      {
+        id: 'sample_1',
+        sheetRow: 2,
+        timestamp: '08/10/2026 3:55:01',
+        pic: 'ACHMAD SAYUTI',
+        tanggal: '08/10/2026',
+        jalur: 'CRSH WA',
+        kategori: 'Hydraulik',
+        problem: 'Hydraulic bocor area shaft chuck',
+        urgency: 'High',
+        mesin: 'Op 50A',
+        ketersediaanPart: 'Ready',
+        status: 'Closed',
+        cmTemporary: '',
+        countermeasure: 'Replace seal kit all chuck',
+        spekPart: ''
+      },
+      {
+        id: 'sample_2',
+        sheetRow: 3,
+        timestamp: '08/10/2026 4:01:10',
+        pic: 'ACHMAD SAYUTI',
+        tanggal: '08/10/2026',
+        jalur: 'CRSH KR',
+        kategori: 'Mechanical',
+        problem: 'Motor magazine Noise',
+        urgency: 'High',
+        mesin: 'CRSH KR',
+        ketersediaanPart: 'Ready',
+        status: 'Waiting time',
+        cmTemporary: '',
+        countermeasure: 'motor sudah ready  belum tau speknya',
+        spekPart: ''
+      },
+      {
+        id: 'sample_3',
+        sheetRow: 4,
+        timestamp: '09/10/2026 23:53:18',
+        pic: 'ACHMAD SAYUTI',
+        tanggal: '09/10/2026',
+        jalur: 'BPL D05E',
+        kategori: 'Electrical',
+        problem: 'Apiste mati',
+        urgency: 'Medium',
+        mesin: 'Op 10',
+        ketersediaanPart: 'Not Ready',
+        status: 'Waiting Part',
+        cmTemporary: '',
+        countermeasure: 'Masih menunggu PR',
+        spekPart: ''
+      },
+      {
+        id: 'sample_4',
+        sheetRow: 5,
+        timestamp: '10/10/2026 1:35:47',
+        pic: 'ACHMAD SAYUTI',
+        tanggal: '10/10/2026',
+        jalur: 'OILPAN D40',
+        kategori: 'Axis Movement Transmisi',
+        problem: 'Lm guide z axis noise',
+        urgency: 'High',
+        mesin: 'Op 20',
+        ketersediaanPart: 'Not Ready',
+        status: 'Waiting Part',
+        cmTemporary: '',
+        countermeasure: 'Belum PO',
+        spekPart: ''
+      }
+    ];
+
+    const SAMPLE_ORDERS = [
+      {
+        id: 'ord_sample_1',
+        jalur: 'BPL D05E',
+        mesin: 'Op 10',
+        problem: 'Unit Apiste mati',
+        spekPart: 'Apiste Display Unit',
+        statusOrder: 'PR',
+        noPr: 'PR-2612-014',
+        noPo: '-',
+        approvalStatus: 'In Review',
+        vendor: 'PT Mitra Teknik Otomasi',
+        orderDate: '2026-12-01',
+        etaDate: '2026-12-15',
+        notes: 'Menunggu approval PR'
+      },
+      {
+        id: 'ord_sample_2',
+        jalur: 'OILPAN D40',
+        mesin: 'Op 20',
+        problem: 'LM guide & ballscrew Z axis',
+        spekPart: 'NSK LM Guide Z-Axis',
+        statusOrder: 'New MM',
+        noPr: '-',
+        noPo: '-',
+        approvalStatus: 'Pending',
+        vendor: 'PT NSK Bearing Indonesia',
+        orderDate: '2026-12-03',
+        etaDate: '2026-12-20',
+        notes: 'Pengajuan Material Master (MM)'
+      },
+      {
+        id: 'ord_sample_3',
+        jalur: 'CYB KR',
+        mesin: 'Op 10',
+        problem: 'Seal kit kopling spindle',
+        spekPart: 'Spindle Coupling Seal Set',
+        statusOrder: 'PO',
+        noPr: 'PR-2611-089',
+        noPo: 'PO-2611-412',
+        approvalStatus: 'Approved',
+        vendor: 'PT Karya Mandiri Sejahtera',
+        orderDate: '2026-11-26',
+        etaDate: '2026-12-10',
+        notes: 'PO sudah terbit'
+      }
+    ];
+
+    let findings = [];
+    let orders = [];
+    let chartJalurInstance = null;
+    let chartStatusInstance = null;
+    let chartOrderStageInstance = null;
+
+    function normalizeJalurName(raw) {
+      const clean = String(raw || '').trim().toUpperCase().replace(/\s+/g, ' ');
+      if (clean === 'OIL PAN D40' || clean === 'OILDAN D40') return 'OILPAN D40';
+      return clean || 'UNASSIGNED';
+    }
+
+    function normalizeUrgency(raw) {
+      const val = String(raw || '').trim();
+      if (/high/i.test(val)) return 'High';
+      if (/low/i.test(val)) return 'Low';
+      return 'Medium';
+    }
+
+    function normalizeOrderStage(raw) {
+      const s = String(raw || '').trim().toUpperCase();
+      if (s.includes('NEW MM') || s === 'MM') return 'New MM';
+      if (s === 'PR') return 'PR';
+      if (s === 'PO') return 'PO';
+      if (s.includes('BP') || s.includes('BPE')) return 'BP/BPE';
+      if (s.includes('DELIV')) return 'Delivery';
+      return 'New MM';
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const palette = {
+        success: 'bg-emerald-700 text-white',
+        error: 'bg-rose-700 text-white',
+        info: 'bg-slate-900 text-white'
+      };
+      el.className = `px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium shadow-lg ${palette[type] || palette.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 3400);
+    }
+
+    function updateSyncStatus(text, ok = true) {
+      const indicator = document.getElementById('syncStatusIndicator');
+      indicator.innerHTML = `<span class="inline-block w-2 h-2 rounded-full ${ok ? 'bg-emerald-400' : 'bg-amber-400'}"></span><span>${text}</span>`;
+    }
+
+    function toggleMobileSidebar() {
+      const sb = document.getElementById('sidebar');
+      const bd = document.getElementById('sidebarBackdrop');
+      sb.classList.toggle('-translate-x-full');
+      bd.classList.toggle('hidden');
+    }
+
+    function switchModule(mod) {
+      const map = {
+        dashboard: { sec: 'sectionDashboard', nav: 'navDashboard', title: 'Dashboard Utama', sub: 'Monitoring Temuan Predictive Maintenance & Control Ordering Part (12 Jalur)' },
+        pdm:       { sec: 'sectionPdm',       nav: 'navPdm',       title: 'Predictive Maintenance', sub: 'Kelola temuan harian mesin, status perbaikan, dan countermeasure permanen (Kolom L)' },
+        parts:     { sec: 'sectionParts',     nav: 'navParts',     title: 'Control Ordering', sub: 'Pantau status order (New MM, PR, PO, BP/BPE, Delivery), vendor, tanggal order, dan ETA kedatangan' }
+      };
+      Object.values(map).forEach(m => {
+        document.getElementById(m.sec).classList.add('hidden');
+        document.getElementById(m.nav).classList.remove('active');
+      });
+      const target = map[mod] || map.dashboard;
+      document.getElementById(target.sec).classList.remove('hidden');
+      document.getElementById(target.nav).classList.add('active');
+      document.getElementById('pageTitle').textContent = target.title;
+      document.getElementById('pageSubtitle').textContent = target.sub;
+
+      if (window.innerWidth < 1024) {
+        document.getElementById('sidebar').classList.add('-translate-x-full');
+        document.getElementById('sidebarBackdrop').classList.add('hidden');
+      }
+      renderAll();
+    }
+
+    function populateJalurSelects() {
+      const fJalur = document.getElementById('fJalur');
+      const pJalur = document.getElementById('pJalur');
+      const filterJalur = document.getElementById('filterJalur');
+
+      fJalur.innerHTML = JALUR_LIST.map(j => `<option value="${j}">${j}</option>`).join('');
+      pJalur.innerHTML = JALUR_LIST.map(j => `<option value="${j}">${j}</option>`).join('');
+
+      const currentFilter = filterJalur.value;
+      filterJalur.innerHTML = `<option value="">Semua Jalur</option>` +
+        JALUR_LIST.map(j => `<option value="${j}">${j}</option>`).join('');
+      filterJalur.value = currentFilter;
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEYS.findings, JSON.stringify(findings));
+      localStorage.setItem(STORAGE_KEYS.orders, JSON.stringify(orders));
+    }
+
+    function loadState() {
+      const savedFindings = localStorage.getItem(STORAGE_KEYS.findings);
+      const savedOrders = localStorage.getItem(STORAGE_KEYS.orders);
+      findings = savedFindings ? JSON.parse(savedFindings) : [...SAMPLE_FINDINGS];
+      orders = savedOrders ? JSON.parse(savedOrders) : [...SAMPLE_ORDERS];
+
+      const lastSync = localStorage.getItem(STORAGE_KEYS.lastSync);
+      if (lastSync) {
+        document.getElementById('lastSyncText').textContent = `Terakhir sync: ${lastSync}`;
+      }
+    }
+
+    function mapOrderRowsMatrix(rows) {
+      if (!rows || rows.length < 2) return [];
+      const list = [];
+      for (let i = 1; i < rows.length; i++) {
+        const r = rows[i];
+        if (!r || r.every(c => !String(c || '').trim())) continue;
+        const hasNewCols = r.length >= 14;
+        list.push({
+          id: String(r[1] || `ord_sheet_${i + 1}`).trim(),
+          jalur: normalizeJalurName(r[2]),
+          mesin: String(r[3] || '').trim(),
+          problem: String(r[4] || '').trim(),
+          spekPart: String(r[5] || '').trim(),
+          statusOrder: normalizeOrderStage(r[6]),
+          noPr: hasNewCols ? String(r[7] || '').trim() : '-',
+          noPo: hasNewCols ? String(r[8] || '').trim() : '-',
+          approvalStatus: hasNewCols ? (String(r[9] || '').trim() || 'Pending') : 'Pending',
+          vendor: String(hasNewCols ? r[10] : r[7] || '').trim(),
+          orderDate: String(hasNewCols ? r[11] : r[8] || '').trim(),
+          etaDate: String(hasNewCols ? r[12] : r[9] || '').trim(),
+          notes: String(hasNewCols ? r[13] : r[10] || '').trim()
+        });
+      }
+      return list;
+    }
+
+    // Strict Mesin / Op header matcher so "jalur operasioanal" (Col D) never collides with "Mesin / Op" (Col H)
+    function findMesinColumnIndex(headersList, fallbackIdx = 7) {
+      const exactIdx = headersList.findIndex(h =>
+        h === 'mesin / op' ||
+        h === 'mesin/op' ||
+        h === 'mesin' ||
+        h.includes('nama mesin') ||
+        h.includes('no mesin') ||
+        /\bop\b/.test(h)
+      );
+      if (exactIdx !== -1) return exactIdx;
+
+      const safeIdx = headersList.findIndex(h =>
+        !h.includes('jalur') &&
+        !h.includes('operasio') &&
+        (h.includes('mesin') || h.includes('op'))
+      );
+      return safeIdx !== -1 ? safeIdx : fallbackIdx;
+    }
+
+    function mapRowsMatrixToFindings(rows) {
+      if (!rows || rows.length < 2) return [];
+
+      let headerIdx = rows.findIndex(r =>
+        r.some(cell => {
+          const h = String(cell || '').toLowerCase();
+          return h.includes('temuan problem') || h.includes('jalur operasio') || h.includes('kategori problem');
+        })
+      );
+      if (headerIdx === -1) headerIdx = 0;
+
+      const headers = rows[headerIdx].map(h => String(h || '').trim().toLowerCase());
+      const findCol = (incList, excList = [], fallback = -1) => {
+        const idx = headers.findIndex(h =>
+          incList.some(k => h.includes(k)) && !excList.some(ex => h.includes(ex))
+        );
+        return idx !== -1 ? idx : fallback;
+      };
+
+      const col = {
+        timestamp:  findCol(['timestamp'], [], 0),
+        pic:        findCol(['man power', 'pic'], [], 1),
+        tanggal:    findCol(['tanggal'], [], 2),
+        jalur:      findCol(['jalur operasio', 'jalur'], ['mesin'], 3),
+        kategori:   findCol(['kategori problem', 'kategori'], [], 4),
+        problem:    findCol(['temuan problem', 'temuan'], ['kategori'], 5),
+        urgency:    findCol(['urgency'], [], 6),
+        mesin:      findMesinColumnIndex(headers, 7),
+        partStatus: findCol(['ketersediaan part'], [], 8),
+        status:     findCol(['status'], ['part'], 9),
+        cmTemp:     findCol(['temporary'], [], 10),
+        cmPerm:     findCol(['countermeasure permanen', 'permanen'], ['temporary'], 11),
+        spekPart:   findCol(['spek part', 'spek'], [], 12)
+      };
+
+      const parsed = [];
+      for (let i = headerIdx + 1; i < rows.length; i++) {
+        const r = rows[i];
+        if (!r || r.every(c => !String(c || '').trim())) continue;
+
+        const problemVal = String(r[col.problem] || '').trim();
+        const jalurVal = normalizeJalurName(r[col.jalur]);
+        if (!problemVal && !jalurVal) continue;
+
+        const mesinVal = String(r[col.mesin] ?? '').trim().replace(/\s+/g, ' ');
+
+        parsed.push({
+          id: `sheet_${i + 1}_${Date.now().toString(36)}`,
+          sheetRow: i + 1,
+          timestamp: String(r[col.timestamp] ?? '').trim(),
+          pic: String(r[col.pic] ?? '').trim(),
+          tanggal: String(r[col.tanggal] ?? '').trim(),
+          jalur: jalurVal,
+          kategori: String(r[col.kategori] ?? '').trim(),
+          problem: problemVal,
+          urgency: normalizeUrgency(r[col.urgency]),
+          mesin: mesinVal,
+          ketersediaanPart: String(r[col.partStatus] ?? '-').trim() || '-',
+          status: String(r[col.status] ?? 'Open').trim() || 'Open',
+          cmTemporary: String(r[col.cmTemp] ?? '').trim(),
+          countermeasure: String(r[col.cmPerm] ?? '').trim(),
+          spekPart: String(r[col.spekPart] ?? '').trim()
+        });
+      }
+      return parsed;
+    }
+
+    function parseCsvMatrix(text) {
+      const delimiter = detectCsvDelimiter(text);
+      const rows = [];
+      let row = [];
+      let cur = '';
+      let inQuotes = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        const next = text[i + 1];
+        if (inQuotes) {
+          if (ch === '"' && next === '"') {
+            cur += '"';
+            i++;
+          } else if (ch === '"') {
+            inQuotes = false;
+          } else {
+            cur += ch;
+          }
+        } else {
+          if (ch === '"') {
+            inQuotes = true;
+          } else if (ch === delimiter) {
+            row.push(cur);
+            cur = '';
+          } else if (ch === '\r' && next === '\n') {
+            row.push(cur);
+            rows.push(row);
+            row = [];
+            cur = '';
+            i++;
+          } else if (ch === '\n' || ch === '\r') {
+            row.push(cur);
+            rows.push(row);
+            row = [];
+            cur = '';
+          } else {
+            cur += ch;
+          }
+        }
+      }
+      if (cur.length > 0 || row.length > 0) {
+        row.push(cur);
+        rows.push(row);
+      }
+      return rows;
+    }
+
+    function detectCsvDelimiter(text) {
+      const firstLines = text.split(/\r?\n/).slice(0, 5).join('\n');
+      const commas = (firstLines.match(/,/g) || []).length;
+      const semis = (firstLines.match(/;/g) || []).length;
+      return semis > commas ? ';' : ',';
+    }
+
+    function parseFindingsFromCsvText(csvText) {
+      const rows = parseCsvMatrix(csvText);
+      return mapRowsMatrixToFindings(rows);
+    }
+
+    function buildCsvExportUrl(rawUrl) {
+      const trimmed = String(rawUrl || '').trim();
+      if (!trimmed) return '';
+      if (trimmed.includes('/pub?') && trimmed.includes('output=csv')) return trimmed;
+      if (trimmed.includes('/export?') && trimmed.includes('format=csv')) return trimmed;
+
+      const idMatch = trimmed.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+      if (idMatch) {
+        const gidMatch = trimmed.match(/[?&#]gid=(\d+)/);
+        const gid = gidMatch ? gidMatch[1] : '0';
+        return `https://docs.google.com/spreadsheets/d/${idMatch[1]}/export?format=csv&gid=${gid}`;
+      }
+      return trimmed;
+    }
+
+    async function syncFromGoogleSheet(silent = false) {
+      const rawUrl = (localStorage.getItem(STORAGE_KEYS.sheetUrl) || '').trim();
+      const scriptUrl = (localStorage.getItem(STORAGE_KEYS.appsScriptUrl) || '').trim();
+
+      if (!rawUrl && !scriptUrl) {
+        if (!silent) {
+          showToast('URL Google Sheets / Apps Script belum diisi. Buka Pengaturan Sync.', 'info');
+          openSyncModal();
+        }
+        return;
+      }
+
+      updateSyncStatus('Menarik data Sheet...', true);
+
+      if (rawUrl) {
+        try {
+          const csvUrl = buildCsvExportUrl(rawUrl);
+          const res = await fetch(csvUrl, { cache: 'no-store' });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const text = await res.text();
+          if (/^\s*<!doctype html|<html/i.test(text)) {
+            throw new Error('Respons berupa HTML.');
+          }
+          const parsed = parseFindingsFromCsvText(text);
+          if (!parsed.length) throw new Error('Data CSV kosong atau header tidak dikenali.');
+
+          findings = parsed;
+          const nowStr = new Date().toLocaleString('id-ID');
+          localStorage.setItem(STORAGE_KEYS.lastSync, `${nowStr} (CSV)`);
+          document.getElementById('lastSyncText').textContent = `Terakhir sync: ${nowStr} (CSV)`;
+          saveState();
+          updateSyncStatus('Sync Berhasil', true);
+          renderAll();
+          if (!silent) showToast(`Berhasil sinkronisasi ${findings.length} data dari Sheet.`, 'success');
+          return;
+        } catch (csvErr) {
+          if (!scriptUrl) {
+            updateSyncStatus('Gagal Sync Sheet', false);
+            if (!silent) showToast(`Gagal sync: ${csvErr.message}`, 'error');
+            return;
+          }
+        }
+      }
+
+      if (scriptUrl) {
+        try {
+          const res = await fetch(scriptUrl, { cache: 'no-store' });
+          if (!res.ok) throw new Error(`Apps Script HTTP ${res.status}`);
+          const data = await res.json();
+          if (!data || !Array.isArray(data.rows)) throw new Error('Format JSON Apps Script tidak valid.');
+
+          const parsed = mapRowsMatrixToFindings(data.rows);
+          if (parsed.length) findings = parsed;
+
+          if (Array.isArray(data.orders) && data.orders.length > 1) {
+            const pulledOrders = mapOrderRowsMatrix(data.orders);
+            if (pulledOrders.length) orders = pulledOrders;
+          }
+
+          const nowStr = new Date().toLocaleString('id-ID');
+          localStorage.setItem(STORAGE_KEYS.lastSync, `${nowStr} (Apps Script)`);
+          document.getElementById('lastSyncText').textContent = `Terakhir sync: ${nowStr} (Apps Script)`;
+          saveState();
+          updateSyncStatus('Sync Berhasil', true);
+          renderAll();
+          if (!silent) showToast(`Berhasil menarik ${findings.length} temuan & ${orders.length} order.`, 'success');
+        } catch (scriptErr) {
+          updateSyncStatus('Gagal Sync Sheet', false);
+          if (!silent) showToast(`Gagal tarik via Apps Script: ${scriptErr.message}`, 'error');
+        }
+      }
+    }
+
+    async function pushToAppsScript(action, payloadObj) {
+      const scriptUrl = (localStorage.getItem(STORAGE_KEYS.appsScriptUrl) || '').trim();
+      if (!scriptUrl) {
+        showToast('Tersimpan lokal. Isi URL Apps Script untuk kirim ke Sheet.', 'info');
+        return false;
+      }
+
+      try {
+        await fetch(scriptUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action, ...payloadObj })
+        });
+        return true;
+      } catch (err) {
+        showToast(`Gagal kirim ke Apps Script: ${err.message}`, 'error');
+        return false;
+      }
+    }
+
+    function handleLocalCsvFile(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const parsed = parseFindingsFromCsvText(String(reader.result || ''));
+        if (!parsed.length) {
+          showToast('File CSV tidak memuat data temuan yang valid.', 'error');
+          return;
+        }
+        findings = parsed;
+        const nowStr = new Date().toLocaleString('id-ID');
+        localStorage.setItem(STORAGE_KEYS.lastSync, `${nowStr} (CSV Lokal)`);
+        document.getElementById('lastSyncText').textContent = `Terakhir sync: ${nowStr} (CSV Lokal)`;
+        saveState();
+        updateSyncStatus('Import CSV Berhasil', true);
+        renderAll();
+        closeSyncModal();
+        showToast(`Berhasil memuat ${findings.length} baris dari ${file.name}.`, 'success');
+      };
+      reader.readAsText(file);
+    }
+
+    // Modal & CRUD Handlers: Findings
+    function openAddFindingModal(defaultJalur = '') {
+      document.getElementById('findingModalTitle').textContent = 'Tambah Temuan PDM';
+      document.getElementById('findingForm').reset();
+      document.getElementById('findingEditId').value = '';
+      document.getElementById('findingSheetRow').value = '';
+      document.getElementById('findingOriginalProblem').value = '';
+      document.getElementById('fJalur').value = defaultJalur && JALUR_LIST.includes(defaultJalur) ? defaultJalur : 'CYB KR';
+      document.getElementById('fTanggal').value = new Date().toLocaleDateString('en-GB');
+      openModal('findingModal');
+    }
+
+    function openEditFindingModal(id) {
+      const item = findings.find(f => f.id === id);
+      if (!item) return;
+      document.getElementById('findingModalTitle').textContent = 'Edit Temuan PDM';
+      document.getElementById('findingEditId').value = item.id;
+      document.getElementById('findingSheetRow').value = item.sheetRow || '';
+      document.getElementById('findingOriginalProblem').value = item.problem || '';
+      document.getElementById('fJalur').value = JALUR_LIST.includes(item.jalur) ? item.jalur : 'CYB KR';
+      document.getElementById('fMesin').value = item.mesin || '';
+      document.getElementById('fKategori').value = item.kategori || '';
+      document.getElementById('fProblem').value = item.problem || '';
+      document.getElementById('fUrgency').value = normalizeUrgency(item.urgency);
+      document.getElementById('fStatus').value = item.status || 'Open';
+      document.getElementById('fPartStatus').value = item.ketersediaanPart || '-';
+      document.getElementById('fPic').value = item.pic || '';
+      document.getElementById('fTanggal').value = item.tanggal || '';
+      document.getElementById('fCountermeasure').value = item.countermeasure || '';
+      document.getElementById('fCmTemp').value = item.cmTemporary || '';
+      document.getElementById('fSpekPart').value = item.spekPart || '';
+      openModal('findingModal');
+    }
+
+    function closeFindingModal() {
+      closeModal('findingModal');
+    }
+
+    async function submitFindingForm(e) {
+      e.preventDefault();
+      const editId = document.getElementById('findingEditId').value;
+      const payload = {
+        id: editId || `pdm_${Date.now()}`,
+        sheetRow: document.getElementById('findingSheetRow').value ? Number(document.getElementById('findingSheetRow').value) : null,
+        originalProblem: document.getElementById('findingOriginalProblem').value || document.getElementById('fProblem').value.trim(),
+        jalur: normalizeJalurName(document.getElementById('fJalur').value),
+        mesin: document.getElementById('fMesin').value.trim(),
+        kategori: document.getElementById('fKategori').value.trim(),
+        problem: document.getElementById('fProblem').value.trim(),
+        urgency: document.getElementById('fUrgency').value,
+        status: document.getElementById('fStatus').value,
+        ketersediaanPart: document.getElementById('fPartStatus').value,
+        pic: document.getElementById('fPic').value.trim(),
+        tanggal: document.getElementById('fTanggal').value.trim(),
+        countermeasure: document.getElementById('fCountermeasure').value.trim(),
+        cmTemporary: document.getElementById('fCmTemp').value.trim(),
+        spekPart: document.getElementById('fSpekPart').value.trim()
+      };
+
+      const action = editId ? 'update' : 'create';
+      if (editId) {
+        const idx = findings.findIndex(f => f.id === editId);
+        if (idx !== -1) findings[idx] = { ...findings[idx], ...payload };
+      } else {
+        findings.unshift(payload);
+      }
+
+      saveState();
+      renderAll();
+      closeFindingModal();
+      const sent = await pushToAppsScript(action, { data: payload });
+      if (sent) showToast(`Temuan (${action}) dikirim ke Google Sheets.`, 'success');
+    }
+
+    async function deleteFinding(id) {
+      const target = findings.find(f => f.id === id);
+      if (!target) return;
+      findings = findings.filter(f => f.id !== id);
+      saveState();
+      renderAll();
+      const sent = await pushToAppsScript('delete', { data: target });
+      if (sent) showToast('Temuan dihapus & disinkronkan ke Sheet.', 'success');
+    }
+
+    // Modal & CRUD Handlers: Control Ordering
+    function openAddPartModal() {
+      document.getElementById('partModalTitle').textContent = 'Input Control Ordering';
+      document.getElementById('partForm').reset();
+      document.getElementById('partEditId').value = '';
+      document.getElementById('pJalur').value = 'CYB KR';
+      document.getElementById('pStatusOrder').value = 'New MM';
+      document.getElementById('pNoPr').value = '';
+      document.getElementById('pNoPo').value = '';
+      document.getElementById('pApprovalStatus').value = 'Pending';
+      document.getElementById('pOrderDate').value = new Date().toISOString().slice(0, 10);
+      openModal('partModal');
+    }
+
+    function openEditPartModal(id) {
+      const p = orders.find(item => item.id === id);
+      if (!p) return;
+      document.getElementById('partModalTitle').textContent = 'Edit Control Ordering';
+      document.getElementById('partEditId').value = p.id;
+      document.getElementById('pJalur').value = JALUR_LIST.includes(p.jalur) ? p.jalur : 'CYB KR';
+      document.getElementById('pMesin').value = p.mesin || '';
+      document.getElementById('pProblem').value = p.problem || '';
+      document.getElementById('pSpek').value = p.spekPart || '';
+      document.getElementById('pStatusOrder').value = normalizeOrderStage(p.statusOrder);
+      document.getElementById('pNoPr').value = p.noPr || '';
+      document.getElementById('pNoPo').value = p.noPo || '';
+      document.getElementById('pApprovalStatus').value = p.approvalStatus || 'Pending';
+      document.getElementById('pVendor').value = p.vendor || '';
+      document.getElementById('pOrderDate').value = p.orderDate || '';
+      document.getElementById('pEtaDate').value = p.etaDate || '';
+      document.getElementById('pNotes').value = p.notes || '';
+      openModal('partModal');
+    }
+
+    function closePartModal() {
+      closeModal('partModal');
+    }
+
+    async function submitPartForm(e) {
+      e.preventDefault();
+      const editId = document.getElementById('partEditId').value;
+      const orderObj = {
+        id: editId || `ord_${Date.now()}`,
+        jalur: normalizeJalurName(document.getElementById('pJalur').value),
+        mesin: document.getElementById('pMesin').value.trim(),
+        problem: document.getElementById('pProblem').value.trim(),
+        spekPart: document.getElementById('pSpek').value.trim(),
+        statusOrder: normalizeOrderStage(document.getElementById('pStatusOrder').value),
+        noPr: document.getElementById('pNoPr').value.trim(),
+        noPo: document.getElementById('pNoPo').value.trim(),
+        approvalStatus: document.getElementById('pApprovalStatus').value,
+        vendor: document.getElementById('pVendor').value.trim(),
+        orderDate: document.getElementById('pOrderDate').value.trim(),
+        etaDate: document.getElementById('pEtaDate').value.trim(),
+        notes: document.getElementById('pNotes').value.trim()
+      };
+
+      if (editId) {
+        const idx = orders.findIndex(item => item.id === editId);
+        if (idx !== -1) orders[idx] = { ...orders[idx], ...orderObj };
+      } else {
+        orders.unshift(orderObj);
+      }
+
+      saveState();
+      renderAll();
+      closePartModal();
+
+      const sent = await pushToAppsScript('order_upsert', { order: orderObj });
+      if (sent) {
+        showToast(`Data order (${orderObj.statusOrder}) dikirim ke sheet CONTROL ORDER PART.`, 'success');
+      }
+    }
+
+    async function sendSingleOrderToSheet(id) {
+      const ord = orders.find(item => item.id === id);
+      if (!ord) return;
+      const sent = await pushToAppsScript('order_upsert', { order: ord });
+      if (sent) {
+        showToast(`Order "${ord.problem || ord.id}" dikirim ke Sheet.`, 'success');
+      }
+    }
+
+    async function sendAllOrdersToSheet() {
+      if (!orders.length) {
+        showToast('Belum ada data order untuk dikirim.', 'info');
+        return;
+      }
+      const scriptUrl = (localStorage.getItem(STORAGE_KEYS.appsScriptUrl) || '').trim();
+      if (!scriptUrl) {
+        showToast('Isi URL Google Apps Script di Pengaturan Sync terlebih dahulu.', 'info');
+        openSyncModal();
+        return;
+      }
+
+      let okCount = 0;
+      for (const ord of orders) {
+        const sent = await pushToAppsScript('order_upsert', { order: ord });
+        if (sent) okCount++;
+      }
+      if (okCount > 0) {
+        showToast(`${okCount} data Control Ordering dikirim ke Google Sheets.`, 'success');
+      }
+    }
+
+    async function deletePart(id) {
+      const target = orders.find(p => p.id === id);
+      if (!target) return;
+      orders = orders.filter(p => p.id !== id);
+      saveState();
+      renderAll();
+      const sent = await pushToAppsScript('order_delete', { order: target });
+      if (sent) showToast('Order dihapus & disinkronkan ke Sheet.', 'success');
+    }
+
+    function openSyncModal() {
+      document.getElementById('sheetUrlInput').value = localStorage.getItem(STORAGE_KEYS.sheetUrl) || '';
+      document.getElementById('appsScriptUrlInput').value = localStorage.getItem(STORAGE_KEYS.appsScriptUrl) || '';
+      document.getElementById('appsScriptCodeBlock').textContent = APPS_SCRIPT_CODE;
+      openModal('syncModal');
+    }
+
+    function closeSyncModal() {
+      closeModal('syncModal');
+    }
+
+    function saveSyncSettings() {
+      const sheetUrl = document.getElementById('sheetUrlInput').value.trim();
+      const scriptUrl = document.getElementById('appsScriptUrlInput').value.trim();
+      localStorage.setItem(STORAGE_KEYS.sheetUrl, sheetUrl);
+      localStorage.setItem(STORAGE_KEYS.appsScriptUrl, scriptUrl);
+      closeSyncModal();
+      showToast('Pengaturan sinkronisasi disimpan.', 'success');
+    }
+
+    async function saveAndPullSheet() {
+      saveSyncSettings();
+      await syncFromGoogleSheet(false);
+    }
+
+    function resetToSampleData() {
+      findings = [...SAMPLE_FINDINGS];
+      orders = [...SAMPLE_ORDERS];
+      saveState();
+      renderAll();
+      closeSyncModal();
+      showToast('Data contoh dimuat.', 'info');
+    }
+
+    function copyAppsScriptCode() {
+      navigator.clipboard?.writeText(APPS_SCRIPT_CODE).then(() => {
+        showToast('Kode Google Apps Script disalin ke clipboard.', 'success');
+      }).catch(() => {
+        showToast('Pilih dan salin kode secara manual dari kotak.', 'info');
+      });
+    }
+
+    function exportFindingsCsv() {
+      const headers = [
+        'Timestamp', 'Man Power / PIC', 'Tanggal daily check', 'Jalur operasioanal',
+        'Kategori Problem', 'Temuan Problem', 'Tingkat Urgency', 'Mesin / Op',
+        'Ketersediaan Part', 'Status', 'Countermeasure temporary', 'Countermeasure Permanen', 'Spek Part'
+      ];
+      const escapeCsv = val => `"${String(val ?? '').replace(/"/g, '""')}"`;
+      const lines = [
+        headers.map(escapeCsv).join(','),
+        ...findings.map(f => [
+          f.timestamp, f.pic, f.tanggal, f.jalur,
+          f.kategori, f.problem, f.urgency, f.mesin,
+          f.ketersediaanPart, f.status, f.cmTemporary, f.countermeasure, f.spekPart
+        ].map(escapeCsv).join(','))
+      ];
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `FINDING_PROBLEM_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('File CSV berhasil diunduh.', 'success');
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    function getStatusBadgeClass(status) {
+      const s = String(status || '').toLowerCase();
+      if (s === 'closed') return 'status-closed';
+      if (s.includes('part')) return 'status-waiting-part';
+      if (s.includes('time')) return 'status-waiting-time';
+      if (s.includes('atasan')) return 'status-info-atasan';
+      return 'status-open';
+    }
+
+    function getOrderStageBadgeClass(stage) {
+      const st = normalizeOrderStage(stage);
+      if (st === 'PR') return 'order-pr';
+      if (st === 'PO') return 'order-po';
+      if (st === 'BP/BPE') return 'order-bp-bpe';
+      if (st === 'Delivery') return 'order-delivery';
+      return 'order-new-mm';
+    }
+
+    function getUrgencyBadgeClass(urgency) {
+      const u = normalizeUrgency(urgency);
+      if (u === 'High') return 'badge-high';
+      if (u === 'Low') return 'badge-low';
+      return 'badge-medium';
+    }
+
+    function resetPdmFilters() {
+      document.getElementById('filterSearch').value = '';
+      document.getElementById('filterJalur').value = '';
+      document.getElementById('filterStatus').value = '';
+      document.getElementById('filterUrgency').value = '';
+      renderPdmSection();
+    }
+
+    function filterOrderStage(stage) {
+      document.getElementById('orderStageFilter').value = stage;
+      renderPartsSection();
+    }
+
+    function resetOrderFilter() {
+      document.getElementById('orderSearchInput').value = '';
+      document.getElementById('orderStageFilter').value = '';
+      renderPartsSection();
+    }
+
+    function renderDashboard() {
+      const total = findings.length;
+      const openCount = findings.filter(f => String(f.status || '').toLowerCase() !== 'closed').length;
+      const highCount = findings.filter(f => normalizeUrgency(f.urgency) === 'High').length;
+      const activeOrders = orders.filter(o => normalizeOrderStage(o.statusOrder) !== 'Delivery').length;
+
+      document.getElementById('kpiTotalFindings').textContent = total;
+      document.getElementById('kpiOpenFindings').textContent = openCount;
+      document.getElementById('kpiHighUrgency').textContent = highCount;
+      document.getElementById('kpiActiveParts').textContent = activeOrders;
+      document.getElementById('badgePdmCount').textContent = total;
+      document.getElementById('badgePartsCount').textContent = orders.length;
+
+      const grid = document.getElementById('jalurSummaryGrid');
+      grid.innerHTML = JALUR_LIST.map(jalur => {
+        const items = findings.filter(f => normalizeJalurName(f.jalur) === jalur);
+        const notClosed = items.filter(f => String(f.status || '').toLowerCase() !== 'closed').length;
+        return `
+          <button onclick="jumpToJalur('${jalur}')" class="p-3 rounded-xl border border-slate-200 hover:border-[#5b3df5] bg-slate-50/70 hover:bg-purple-50/50 text-left transition">
+            <div class="text-xs font-bold text-slate-800 truncate">${jalur}</div>
+            <div class="mt-1.5 flex items-baseline justify-between">
+              <span class="text-lg font-extrabold text-[#5b3df5]">${items.length}</span>
+              <span class="text-[11px] font-medium ${notClosed > 0 ? 'text-rose-600' : 'text-emerald-600'}">${notClosed} aktif</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      renderCharts();
+    }
+
+    function jumpToJalur(jalur) {
+      switchModule('pdm');
+      document.getElementById('filterJalur').value = jalur;
+      renderPdmSection();
+    }
+
+    function renderCharts() {
+      const ctxJalur = document.getElementById('chartJalur').getContext('2d');
+      const ctxStatus = document.getElementById('chartStatus').getContext('2d');
+
+      const jalurCounts = JALUR_LIST.map(j => findings.filter(f => normalizeJalurName(f.jalur) === j).length);
+      if (chartJalurInstance) chartJalurInstance.destroy();
+      chartJalurInstance = new Chart(ctxJalur, {
+        type: 'bar',
+        data: {
+          labels: JALUR_LIST,
+          datasets: [{
+            label: 'Jumlah Temuan',
+            data: jalurCounts,
+            backgroundColor: '#5b3df5',
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+        }
+      });
+
+      const statusLabels = ['Open', 'Waiting Part', 'Waiting time', 'Info atasan', 'Closed'];
+      const statusCounts = statusLabels.map(st =>
+        findings.filter(f => String(f.status || '').toLowerCase() === st.toLowerCase()).length
+      );
+      if (chartStatusInstance) chartStatusInstance.destroy();
+      chartStatusInstance = new Chart(ctxStatus, {
+        type: 'doughnut',
+        data: {
+          labels: statusLabels,
+          datasets: [{
+            data: statusCounts,
+            backgroundColor: ['#ef4444', '#f97316', '#0ea5e9', '#8b5cf6', '#10b981']
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } }
+        }
+      });
+
+      const ctxOrderStage = document.getElementById('chartOrderStage').getContext('2d');
+      const orderStageCounts = ORDER_STAGES.map(st =>
+        orders.filter(o => normalizeOrderStage(o.statusOrder) === st).length
+      );
+      if (chartOrderStageInstance) chartOrderStageInstance.destroy();
+      chartOrderStageInstance = new Chart(ctxOrderStage, {
+        type: 'bar',
+        data: {
+          labels: ORDER_STAGES,
+          datasets: [{
+            label: 'Jumlah Order Part',
+            data: orderStageCounts,
+            backgroundColor: ['#64748b', '#f59e0b', '#4f46e5', '#c026d3', '#10b981'],
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+        }
+      });
+    }
+
+    function renderPdmSection() {
+      const q = (document.getElementById('filterSearch').value || '').trim().toLowerCase();
+      const jalurFilter = document.getElementById('filterJalur').value;
+      const statusFilter = document.getElementById('filterStatus').value;
+      const urgencyFilter = document.getElementById('filterUrgency').value;
+
+      const filtered = findings.filter(f => {
+        if (jalurFilter && normalizeJalurName(f.jalur) !== jalurFilter) return false;
+        if (statusFilter && String(f.status || '').toLowerCase() !== statusFilter.toLowerCase()) return false;
+        if (urgencyFilter && normalizeUrgency(f.urgency) !== urgencyFilter) return false;
+        if (q) {
+          const hay = `${f.jalur} ${f.mesin} ${f.kategori} ${f.problem} ${f.countermeasure} ${f.pic}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      document.getElementById('pdmFilteredCount').textContent = filtered.length;
+      const tbody = document.getElementById('pdmTableBody');
+
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="9" class="py-8 text-center text-slate-400">Tidak ada temuan yang sesuai filter.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(f => `
+        <tr class="hover:bg-slate-50/80 align-top">
+          <td class="py-3 px-3.5 font-semibold text-slate-800 whitespace-nowrap">${escapeHtml(f.jalur)}</td>
+          <td class="py-3 px-3.5 text-slate-700 whitespace-nowrap">${escapeHtml(f.mesin || '-')}</td>
+          <td class="py-3 px-3.5 text-slate-600">${escapeHtml(f.kategori || '-')}</td>
+          <td class="py-3 px-3.5 font-medium text-slate-900">${escapeHtml(f.problem || '-')}</td>
+          <td class="py-3 px-3.5 whitespace-nowrap">
+            <span class="px-2 py-0.5 rounded-full text-xs font-semibold ${getUrgencyBadgeClass(f.urgency)}">${escapeHtml(normalizeUrgency(f.urgency))}</span>
+          </td>
+          <td class="py-3 px-3.5 whitespace-nowrap">
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${getStatusBadgeClass(f.status)}">${escapeHtml(f.status || 'Open')}</span>
+          </td>
+          <td class="py-3 px-3.5 text-slate-700">${escapeHtml(f.countermeasure || '-')}</td>
+          <td class="py-3 px-3.5 text-xs text-slate-500">
+            <div class="font-medium text-slate-700">${escapeHtml(f.pic || '-')}</div>
+            <div>${escapeHtml(f.tanggal || '-')}</div>
+          </td>
+          <td class="py-3 px-3.5 text-right whitespace-nowrap space-x-1">
+            <button onclick="openEditFindingModal('${f.id}')" class="px-2.5 py-1 rounded-lg bg-purple-50 text-[#5b3df5] hover:bg-purple-100 text-xs font-semibold">Edit</button>
+            <button onclick="deleteFinding('${f.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs font-semibold">Hapus</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function renderPartsSection() {
+      const countByStage = stage => orders.filter(o => normalizeOrderStage(o.statusOrder) === stage).length;
+      document.getElementById('stageCountNewMm').textContent = countByStage('New MM');
+      document.getElementById('stageCountPr').textContent = countByStage('PR');
+      document.getElementById('stageCountPo').textContent = countByStage('PO');
+      document.getElementById('stageCountBpBpe').textContent = countByStage('BP/BPE');
+      document.getElementById('stageCountDelivery').textContent = countByStage('Delivery');
+
+      const q = (document.getElementById('orderSearchInput').value || '').trim().toLowerCase();
+      const stageFilter = document.getElementById('orderStageFilter').value;
+
+      const filtered = orders.filter(o => {
+        const st = normalizeOrderStage(o.statusOrder);
+        if (stageFilter && st !== stageFilter) return false;
+        if (q) {
+          const hay = `${o.jalur} ${o.mesin} ${o.problem} ${o.spekPart} ${st} ${o.noPr} ${o.noPo} ${o.approvalStatus} ${o.vendor} ${o.orderDate} ${o.etaDate} ${o.notes}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const tbody = document.getElementById('partsTableBody');
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="11" class="py-8 text-center text-slate-400">Belum ada data Control Ordering sesuai filter.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(o => {
+        const st = normalizeOrderStage(o.statusOrder);
+        const appSt = o.approvalStatus || 'Pending';
+        const appCls = /approved/i.test(appSt)
+          ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+          : /rejected/i.test(appSt)
+            ? 'bg-rose-100 text-rose-800 border border-rose-200'
+            : /review/i.test(appSt)
+              ? 'bg-amber-100 text-amber-800 border border-amber-200'
+              : 'bg-slate-100 text-slate-700 border border-slate-200';
+        return `
+          <tr class="hover:bg-slate-50/80 align-top">
+            <td class="py-3 px-3.5 whitespace-nowrap">
+              <div class="font-bold text-slate-800">${escapeHtml(o.jalur || '-')}</div>
+              <div class="text-xs text-slate-500">${escapeHtml(o.mesin || '-')}</div>
+            </td>
+            <td class="py-3 px-3.5">
+              <div class="font-semibold text-slate-900">${escapeHtml(o.problem || '-')}</div>
+              ${o.notes ? `<div class="text-xs text-slate-500 mt-0.5">${escapeHtml(o.notes)}</div>` : ''}
+            </td>
+            <td class="py-3 px-3.5 text-slate-700">${escapeHtml(o.spekPart || '-')}</td>
+            <td class="py-3 px-3.5 whitespace-nowrap">
+              <span class="px-2.5 py-1 rounded-full text-xs font-bold ${getOrderStageBadgeClass(st)}">${escapeHtml(st)}</span>
+            </td>
+            <td class="py-3 px-3.5 text-slate-700 whitespace-nowrap font-mono text-xs">${escapeHtml(o.noPr || '-')}</td>
+            <td class="py-3 px-3.5 text-slate-700 whitespace-nowrap font-mono text-xs">${escapeHtml(o.noPo || '-')}</td>
+            <td class="py-3 px-3.5 whitespace-nowrap">
+              <span class="px-2.5 py-1 rounded-full text-xs font-semibold ${appCls}">${escapeHtml(appSt)}</span>
+            </td>
+            <td class="py-3 px-3.5 text-slate-800 font-medium">${escapeHtml(o.vendor || '-')}</td>
+            <td class="py-3 px-3.5 text-slate-700 whitespace-nowrap">${escapeHtml(o.orderDate || '-')}</td>
+            <td class="py-3 px-3.5 text-slate-700 whitespace-nowrap font-medium">${escapeHtml(o.etaDate || '-')}</td>
+            <td class="py-3 px-3.5 text-right whitespace-nowrap space-x-1">
+              <button onclick="sendSingleOrderToSheet('${o.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-semibold">Kirim Sheet</button>
+              <button onclick="openEditPartModal('${o.id}')" class="px-2.5 py-1 rounded-lg bg-purple-50 text-[#5b3df5] hover:bg-purple-100 text-xs font-semibold">Edit</button>
+              <button onclick="deletePart('${o.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs font-semibold">Hapus</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderAll() {
+      renderDashboard();
+      renderPdmSection();
+      renderPartsSection();
+    }
+
+    // Boot
+    populateJalurSelects();
+    loadState();
+    renderAll();
+    if (localStorage.getItem(STORAGE_KEYS.sheetUrl) || localStorage.getItem(STORAGE_KEYS.appsScriptUrl)) {
+      syncFromGoogleSheet(true);
+    }
+
+    // PWA Setup optimized for GitHub Pages (HTTPS) & Localhost
+    let deferredInstallPrompt = null;
+
+    function generatePngIconDataUrl(size) {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const radius = Math.round(size * 0.18);
+
+        ctx.fillStyle = '#5b3df5';
+        ctx.beginPath();
+        ctx.moveTo(radius, 0);
+        ctx.lineTo(size - radius, 0);
+        ctx.quadraticCurveTo(size, 0, size, radius);
+        ctx.lineTo(size, size - radius);
+        ctx.quadraticCurveTo(size, size, size - radius, size);
+        ctx.lineTo(radius, size);
+        ctx.quadraticCurveTo(0, size, 0, size - radius);
+        ctx.lineTo(0, radius);
+        ctx.quadraticCurveTo(0, 0, radius, 0);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `bold ${Math.round(size * 0.42)}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('MC', size / 2, size * 0.53);
+
+        return canvas.toDataURL('image/png');
+      } catch (e) {
+        return "data:image/svg+xml," + encodeURIComponent(
+          "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='96' fill='#5b3df5'/><text x='50%' y='56%' font-family='sans-serif' font-size='220' font-weight='bold' fill='white' text-anchor='middle' dominant-baseline='middle'>MC</text></svg>"
+        );
+      }
+    }
+
+    async function triggerPwaInstall() {
+      if (!deferredInstallPrompt) {
+        showToast('Gunakan menu Chrome (⋮) → Install / Cast, save, and share → Install.', 'info');
+        return;
+      }
+      deferredInstallPrompt.prompt();
+      const choiceResult = await deferredInstallPrompt.userChoice;
+      if (choiceResult && choiceResult.outcome === 'accepted') {
+        showToast('Aplikasi sedang di-install...', 'success');
+      }
+      deferredInstallPrompt = null;
+      const btn = document.getElementById('btnInstallPwa');
+      if (btn) {
+        btn.classList.add('hidden');
+        btn.classList.remove('flex');
+      }
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const btn = document.getElementById('btnInstallPwa');
+      if (btn) {
+        btn.classList.remove('hidden');
+        btn.classList.add('flex');
+      }
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      const btn = document.getElementById('btnInstallPwa');
+      if (btn) {
+        btn.classList.add('hidden');
+        btn.classList.remove('flex');
+      }
+      showToast('Maintenance Control berhasil di-install!', 'success');
+    });
+
+    (function setupGitHubPagesPwa() {
+      try {
+        const pageUrl = window.location.href.split('#')[0];
+        const scopeUrl = pageUrl.substring(0, pageUrl.lastIndexOf('/') + 1);
+        const icon192 = generatePngIconDataUrl(192);
+        const icon512 = generatePngIconDataUrl(512);
+
+        const manifestObj = {
+          id: pageUrl,
+          name: "Maintenance Control — PDM & Order Part",
+          short_name: "MTN Control",
+          description: "Monitoring Predictive Maintenance & Control Ordering Part",
+          start_url: pageUrl,
+          scope: scopeUrl,
+          display: "standalone",
+          orientation: "any",
+          background_color: "#f4f5fa",
+          theme_color: "#5b3df5",
+          icons: [
+            { src: icon192, sizes: "192x192", type: "image/png", purpose: "any" },
+            { src: icon512, sizes: "512x512", type: "image/png", purpose: "any" },
+            { src: icon512, sizes: "512x512", type: "image/png", purpose: "maskable" }
+          ]
+        };
+
+        const manifestDataUri = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifestObj));
+        const manifestEl = document.getElementById('inlineManifest');
+        if (manifestEl) manifestEl.setAttribute('href', manifestDataUri);
+      } catch (e) {}
+
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+        window.addEventListener('load', async () => {
+          try {
+            const checkSw = await fetch('./sw.js', { method: 'HEAD', cache: 'no-store' });
+            if (checkSw.ok) {
+              await navigator.serviceWorker.register('./sw.js', { scope: './' });
+            }
+          } catch (err) {
+            // Skip silently if sw.js is not present in single-file mode
+          }
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

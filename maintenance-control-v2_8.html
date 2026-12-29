@@ -105,6 +105,8 @@
     .order-po { background: #e0e7ff; color: #3730a3; border: 1px solid #a5b4fc; }
     .order-bp-bpe { background: #fae8ff; color: #86198f; border: 1px solid #f0abfc; }
     .order-delivery { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+    .order-close { background: #8fcdff; color: #fdff73; border: 1px solid #F97316; }
+
 
     ::-webkit-scrollbar { width: 7px; height: 7px; }
     ::-webkit-scrollbar-track { background: #f1f5f9; }
@@ -460,6 +462,10 @@
             <div class="text-[11px] font-semibold text-emerald-700 uppercase">Delivery</div>
             <div id="stageCountDelivery" class="text-xl font-bold text-emerald-700 mt-0.5">0</div>
           </button>
+          <button onclick="filterOrderStage('Close')" class="card-surface p-3 text-left hover:border-[#5b3df5] transition col-span-2 sm:col-span-1">
+            <div class="text-[11px] font-semibold text-emerald-700 uppercase">Close</div>
+            <div id="stageCountClose" class="text-xl font-bold text-emerald-700 mt-0.5">0</div>
+          </button>
         </div>
 
         <!-- Action & Filter Bar -->
@@ -760,7 +766,7 @@
       'CYH 3SZ', 'OILPAN D40'
     ];
 
-    const ORDER_STAGES = ['New MM', 'PR', 'PO', 'BP/BPE', 'Delivery'];
+    const ORDER_STAGES = ['New MM', 'PR', 'PO', 'BP/BPE', 'Delivery','Close'];
 
     const STORAGE_KEYS = {
       findings: 'pdm_control_findings_v5',
@@ -2125,6 +2131,8 @@ function jsonRes(obj) {
       if (s.includes('BP') || s.includes('BPE')) return 'BP/BPE';
       if (s.includes('DELIV')) return 'Delivery';
       return 'New MM';
+      if (s.includes('Close')) return 'Close';
+      return 'New MM';
     }
 
     function showToast(message, type = 'info') {
@@ -2943,6 +2951,7 @@ function jsonRes(obj) {
       if (st === 'PO') return 'order-po';
       if (st === 'BP/BPE') return 'order-bp-bpe';
       if (st === 'Delivery') return 'order-delivery';
+      if (st === 'Close') return 'order-Close';
       return 'order-new-mm';
     }
 
@@ -2976,7 +2985,7 @@ function jsonRes(obj) {
       const total = findings.length;
       const openCount = findings.filter(f => String(f.status || '').toLowerCase() !== 'closed').length;
       const highCount = findings.filter(f => normalizeUrgency(f.urgency) === 'High').length;
-      const activeOrders = orders.filter(o => normalizeOrderStage(o.statusOrder) !== 'Delivery').length;
+      const activeOrders = orders.filter(o => normalizeOrderStage(o.statusOrder) !== 'Close').length;
 
       document.getElementById('kpiTotalFindings').textContent = total;
       document.getElementById('kpiOpenFindings').textContent = openCount;
@@ -3143,6 +3152,7 @@ function jsonRes(obj) {
       document.getElementById('stageCountPo').textContent = countByStage('PO');
       document.getElementById('stageCountBpBpe').textContent = countByStage('BP/BPE');
       document.getElementById('stageCountDelivery').textContent = countByStage('Delivery');
+      document.getElementById('stageCountClose').textContent = countByStage('Close');
 
       const q = (document.getElementById('orderSearchInput').value || '').trim().toLowerCase();
       const stageFilter = document.getElementById('orderStageFilter').value;

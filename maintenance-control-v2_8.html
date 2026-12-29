@@ -335,8 +335,8 @@
         <div class="card-surface p-5">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div>
-              <h2 class="text-base font-bold text-slate-900">Grafik Status Order Part</h2>
-              <p class="text-xs text-slate-500">Distribusi order berdasarkan tahap New MM, PR, PO, BP/BPE, dan Delivery</p>
+              <h2 class="text-base font-bold text-slate-900">Grafik Status Order Part Jan 2026 - Des 2026</h2>
+              <p class="text-xs text-slate-500">Distribusi order berdasarkan tahap New MM, PR, PO, BP/BPE, Delivery, Dan Close</p>
             </div>
           </div>
           <div class="h-64">
@@ -473,6 +473,7 @@
               <option value="PO">PO</option>
               <option value="BP/BPE">BP/BPE</option>
               <option value="Delivery">Delivery</option>
+              <option value="Close">Close</option>
             </select>
             <button onclick="resetOrderFilter()" class="px-3 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl">Reset</button>
           </div>
@@ -650,6 +651,7 @@
               <option value="PO">PO</option>
               <option value="BP/BPE">BP/BPE</option>
               <option value="Delivery">Delivery</option>
+              <option value="Close">Close</option>
             </select>
           </div>
         </div>
@@ -2155,7 +2157,7 @@ function jsonRes(obj) {
       const map = {
         dashboard: { sec: 'sectionDashboard', nav: 'navDashboard', title: 'Dashboard Utama', sub: 'Monitoring Temuan Predictive Maintenance & Control Ordering Part (12 Jalur)' },
         pdm:       { sec: 'sectionPdm',       nav: 'navPdm',       title: 'Predictive Maintenance', sub: 'Kelola temuan harian mesin, status perbaikan, dan countermeasure permanen (Kolom L)' },
-        parts:     { sec: 'sectionParts',     nav: 'navParts',     title: 'Control Ordering', sub: 'Pantau status order (New MM, PR, PO, BP/BPE, Delivery), vendor, tanggal order, dan ETA kedatangan' }
+        parts:     { sec: 'sectionParts',     nav: 'navParts',     title: 'Control Ordering', sub: 'Pantau status order (New MM, PR, PO, BP/BPE, Delivery, Close), vendor, tanggal order, dan ETA kedatangan' }
       };
       Object.values(map).forEach(m => {
         document.getElementById(m.sec).classList.add('hidden');

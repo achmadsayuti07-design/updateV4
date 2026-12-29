@@ -2130,9 +2130,7 @@ function jsonRes(obj) {
       if (s === 'PO') return 'PO';
       if (s.includes('BP') || s.includes('BPE')) return 'BP/BPE';
       if (s.includes('DELIV')) return 'Delivery';
-      return 'New MM';
       if (s.includes('Close')) return 'Close';
-      return 'New MM';
     }
 
     function showToast(message, type = 'info') {
